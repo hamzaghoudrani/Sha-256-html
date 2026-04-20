@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Outil de Cryptographie</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f0f4f8; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+    .container { background: #fff; border-radius: 12px; padding: 2rem; max-width: 600px; width: 100%; box-shadow: 0 2px 12px rgba(0,0,0,0.1); }
+    h1 { font-size: 22px; font-weight: 600; color: #1a1a1a; margin-bottom: 1.5rem; text-align: center; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .tab { padding: 8px 14px; font-size: 13px; border: 1px solid #ccc; border-radius: 8px; background: transparent; color: #555; cursor: pointer; transition: all 0.15s; }
+    .tab:hover { background: #f5f5f5; }
+    .tab.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; font-weight: 500; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    label { font-size: 13px; color: #555; display: block; margin-bottom: 6px; margin-top: 12px; }
+    label:first-child { margin-top: 0; }
+    textarea, input[type="text"] { width: 100%; padding: 9px 11px; font-size: 14px; border: 1px solid #ddd; border-radius: 8px; background: #fafafa; color: #1a1a1a; outline: none; transition: border 0.15s; }
+    textarea { min-height: 90px; resize: vertical; }
+    textarea:focus, input[type="text"]:focus { border-color: #888; background: #fff; }
+    button.run { margin-top: 14px; padding: 9px 20px; font-size: 14px; border: 1px solid #1a1a1a; border-radius: 8px; background: #1a1a1a; color: #fff; cursor: pointer; transition: background 0.15s; }
+    button.run:hover { background: #333; }
+    .result { margin-top: 14px; padding: 12px 14px; background: #f5f5f5; border-radius: 8px; font-size: 13px; color: #1a1a1a; word-break: break-all; line-height: 1.7; min-height: 40px; }
+    .result-label { font-size: 11px; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+    .ok { background: #d1fae5; color: #065f46; }
+    .err { background: #fee2e2; color: #991b1b; }
+    .placeholder { color: #aaa; font-style: italic; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Outil de Cryptographie</h1>
+
+  <div class="tabs">
+    <button class="tab active" onclick="show(0)">1 — Chiffrer</button>
+    <button class="tab" onclick="show(1)">2 — Déchiffrer</button>
+    <button class="tab" onclick="show(2)">3 — SHA-256</button>
+    <button class="tab" onclick="show(3)">4 — Comparer hashes</button>
+  </div>
+
+  <!-- Option 1 : Chiffrer -->
+  <div class="panel active" id="p0">
+    <label>Texte à chiffrer</label>
+    <textarea id="txt-encrypt" placeholder="Entrez votre texte ici..."></textarea>
+    <button class="run" onclick="encrypt()">Chiffrer</button>
+    <div class="result" id="res-encrypt"><span class="placeholder">Le résultat apparaîtra ici.</span></div>
+  </div>
+
+  <!-- Option 2 : Déchiffrer -->
+  <div class="panel" id="p1">
+    <label>Texte chiffré à déchiffrer</label>
+    <textarea id="txt-decrypt" placeholder="Collez le texte chiffré ici..."></textarea>
+    <button class="run" onclick="decrypt()">Déchiffrer</button>
+    <div class="result" id="res-decrypt"><span class="placeholder">Le résultat apparaîtra ici.</span></div>
+  </div>
+
+  <!-- Option 3 : SHA-256 -->
+  <div class="panel" id="p2">
+    <label>Texte à hacher</label>
+    <textarea id="txt-sha" placeholder="Entrez votre texte ici..."></textarea>
+    <button class="run" onclick="sha256()">Calculer SHA-256</button>
+    <div class="result" id="res-sha"><span class="placeholder">Le hash SHA-256 apparaîtra ici.</span></div>
+  </div>
+
+  <!-- Option 4 : Comparer hashes -->
+  <div class="panel" id="p3">
+    <label>Premier hash</label>
+    <input type="text" id="h1" placeholder="Hash 1..." />
+    <label>Deuxième hash</label>
+    <input type="text" id="h2" placeholder="Hash 2..." />
+    <button class="run" onclick="compare()">Comparer</button>
+    <div class="result" id="res-cmp"><span class="placeholder">Le résultat apparaîtra ici.</span></div>
+  </div>
+</div>
+
+<script>
+  let cryptoKey = null;
+  let cryptoKeyB64 = null;
+
+  async function genKey() {
+    cryptoKey = await crypto.subtle.generateKey(
+      { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]
+    );
+    const raw = await crypto.subtle.exportKey("raw", cryptoKey);
+    cryptoKeyB64 = btoa(String.fromCharCode(...new Uint8Array(raw)));
+  }
+  genKey();
+
+  function show(i) {
+    document.querySelectorAll('.panel').forEach((p, j) => p.classList.toggle('active', i === j));
+    document.querySelectorAll('.tab').forEach((t, j) => t.classList.toggle('active', i === j));
+  }
+
+  async function encrypt() {
+    const txt = document.getElementById('txt-encrypt').value.trim();
+    const el = document.getElementById('res-encrypt');
+    if (!txt) { el.innerHTML = '<span class="placeholder">Veuillez entrer un texte.</span>'; return; }
+    if (!cryptoKey) await genKey();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const enc = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, new TextEncoder().encode(txt));
+    const combined = new Uint8Array(iv.length + enc.byteLength);
+    combined.set(iv);
+    combined.set(new Uint8Array(enc), iv.length);
+    const b64 = btoa(String.fromCharCode(...combined));
+    el.innerHTML = `
+      <div class="result-label">Texte chiffré</div>
+      <div>${b64}</div>`;
+  }
+
+  async function decrypt() {
+    const b64 = document.getElementById('txt-decrypt').value.trim();
+    const el = document.getElementById('res-decrypt');
+    if (!b64) { el.innerHTML = '<span class="placeholder">Veuillez entrer le texte chiffré.</span>'; return; }
+    if (!cryptoKey) { el.innerHTML = '<span class="badge err">Erreur</span> Aucune clé disponible. Chiffrez d\'abord un texte dans la même session.'; return; }
+    try {
+      const combined = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const iv = combined.slice(0, 12);
+      const data = combined.slice(12);
+      const dec = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, cryptoKey, data);
+      el.innerHTML = `<span class="badge ok">Déchiffrement réussi</span><br>${new TextDecoder().decode(dec)}`;
+    } catch (e) {
+      el.innerHTML = `<span class="badge err">Erreur</span> Texte invalide ou session expirée.`;
+    }
+  }
+
+  async function sha256() {
+    const txt = document.getElementById('txt-sha').value.trim();
+    const el = document.getElementById('res-sha');
+    if (!txt) { el.innerHTML = '<span class="placeholder">Veuillez entrer un texte.</span>'; return; }
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+    const hex = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+    el.innerHTML = `<div class="result-label">SHA-256</div>${hex}`;
+  }
+
+  function compare() {
+    const h1 = document.getElementById('h1').value.trim();
+    const h2 = document.getElementById('h2').value.trim();
+    const el = document.getElementById('res-cmp');
+    if (!h1 || !h2) { el.innerHTML = '<span class="placeholder">Veuillez entrer les deux hashes.</span>'; return; }
+    if (h1 === h2) {
+      el.innerHTML = `<span class="badge ok">Identiques</span> Aucune modification détectée.`;
+    } else {
+      el.innerHTML = `<span class="badge err">Différents</span> Une modification a été détectée !`;
+    }
+  }
+</script>
+</body>
+</html>
